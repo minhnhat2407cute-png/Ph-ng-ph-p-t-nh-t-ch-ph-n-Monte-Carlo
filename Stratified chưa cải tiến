@@ -1,0 +1,55 @@
+import time
+import numpy as np
+#Xác định hàm
+start_time = time.perf_counter()
+def ham_f(x):
+      return (1 / (0.1 * np.sqrt(np.pi)))**9 * np.exp(-np.sum((x - 0.5)**2, axis=1) / 0.01)
+# Khai bao so diem va so chieu:
+so_chieu = 9
+so_khoang_tren_truc = 4
+# So o tren mien tich phan
+N = so_khoang_tren_truc**so_chieu
+#The tich vi phan:
+dV = (1/so_khoang_tren_truc)**so_chieu
+#Buoc nhay
+dx = 1/so_khoang_tren_truc
+#Tinh tich phan tren mot mang
+#Tao diem ngau nhien tren khoang
+intervals = np.arange(0,1,dx)  #Khai bao khoang chia:
+N_so_diem_moi_o = 6400
+I = 0.0 #Tong tich phan
+Phuong_sai = 0.0
+Tong_sai_lech_mot_o = 0.0
+Tong = 0.0
+#1.TẠO TỌA DO CUA MOT O VA DANH SACH CAC DIEM NAM TRONG O
+for x1 in intervals:          # giữ cố định tọa độ thứ nhất
+    for x2 in intervals:
+        for x3 in intervals:
+            for x4 in intervals:
+                for x5 in intervals:          
+                     for x6 in intervals:
+                         for x7 in intervals:
+                                 for x8 in intervals:
+                                     for x9 in intervals:
+                                          toa_do_o = np.array([x1, x2, x3, x4, x5, x6, x7, x8, x9])
+                                          toa_do_diem = (toa_do_o + np.random.uniform( 0, 1,(N_so_diem_moi_o, so_chieu) ) * dx )
+                                          gia_tri_ham = ham_f(toa_do_diem)
+                                          Tong = np.sum(gia_tri_ham)
+                                          Gia_tri_trung_binh_mot_o = Tong / N_so_diem_moi_o
+                                          Tich_phan_mot_o = Gia_tri_trung_binh_mot_o * dV
+                                          I += Tich_phan_mot_o
+# 2. TÍNH GIÁ TRỊ SAI SỐ CỦA MỘT O
+                                          Tong_sai_lech_mot_o = np.sum((gia_tri_ham - Gia_tri_trung_binh_mot_o)**2 )
+                                          sigma_j_binh = (Tong_sai_lech_mot_o/(N_so_diem_moi_o - 1))
+                                          Phuong_sai_mot_o = (dV**2/N_so_diem_moi_o) * sigma_j_binh
+                                          Phuong_sai += Phuong_sai_mot_o
+# 3. ĐƯA LỆNH TÍNH ĐỘ LỆCH CHUẨN RA NGOÀI VÒNG LẶP
+Do_lech_chuan = np.sqrt(Phuong_sai)
+end_time = time.perf_counter()
+execution_time = end_time - start_time
+print(f"Thời gian thực thi: {execution_time:.5f} giây")
+print("Kết quả tích phân I =", I)
+print("Sai số (Độ lệch chuẩn) =", Do_lech_chuan)
+
+
+
