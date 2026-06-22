@@ -1,0 +1,78 @@
+
+import time
+import numpy as np
+#Xác định hàm
+start_time = time.perf_counter()
+def ham_f(x):
+      return (1 / (0.1 * np.sqrt(np.pi)))**9 * np.exp(-np.sum((x - 0.5)**2, axis=1) / 0.01)
+# Khai bao so diem va so chieu:
+so_chieu = 9
+so_khoang_tren_truc = 5
+# So o tren mien tich phan
+N = so_khoang_tren_truc**so_chieu
+#The tich vi phan:
+dV = (1/so_khoang_tren_truc)**so_chieu
+#Buoc nhay
+dx = 1/so_khoang_tren_truc
+#Tinh tich phan tren mot mang
+#Tao diem ngau nhien tren khoang
+intervals = np.arange(0,1,dx)  #Khai bao khoang chia:
+N_so_diem_moi_o = 25  # Ngân sách chạy mồi
+N_tong_that = 10000000  # Ngân sách chạy thật
+so_lan_chay =   5   # Số lần muốn lặp lại thuật toán
+# Tạo mảng rỗng để lưu trữ kết quả của mỗi lần chạy
+mang_ket_qua_I = []
+mang_ket_qua_SE = []
+danh_sach_toa_do = []
+#1.TẠO TỌA DO CUA MOT O VA DANH SACH CAC DIEM NAM TRONG O
+for x1 in intervals:          # giữ cố định tọa độ thứ nhất
+    for x2 in intervals:
+        for x3 in intervals:
+            for x4 in intervals:
+                for x5 in intervals:          
+                     for x6 in intervals:
+                         for x7 in intervals:
+                                 for x8 in intervals:
+                                     for x9 in intervals:
+                                          toa_do_o = np.array([x1, x2, x3, x4, x5, x6, x7, x8, x9])
+                                          danh_sach_toa_do.append(toa_do_o)                                     
+so_luong_o = so_khoang_tren_truc**so_chieu
+for lan in range(so_lan_chay):
+    mang_s_j = []
+#1.TÍNH TOÁN GIÁ TRỊ MỒI TRƯỚC (XEM PHÂN BỐ HÀM)
+    for toa_do_o in danh_sach_toa_do:
+        toa_do_diem = (toa_do_o + np.random.uniform( 0, 1,(N_so_diem_moi_o, so_chieu) ) * dx )
+        gia_tri_ham = ham_f(toa_do_diem)
+        Tong = np.sum(gia_tri_ham)
+        Gia_tri_trung_binh_mot_o = Tong / N_so_diem_moi_o
+# 2. TÍNH GIÁ TRỊ SAI SỐ CỦA MỘT Ô
+        Tong_sai_lech_mot_o = np.sum((gia_tri_ham - Gia_tri_trung_binh_mot_o)**2 )
+        s_j = np.sqrt(Tong_sai_lech_mot_o/(N_so_diem_moi_o-1))
+        mang_s_j.append(s_j)
+    mang_s_j = np.array(mang_s_j)
+    Tong_trong_so = np.sum(mang_s_j)
+# 3. PHAN BO SO DIEM GIEO TREN MOT O
+    mang_n_j_phan_bo =np.zeros(so_luong_o, dtype = int)
+    for j in range(so_luong_o):
+        phan_tram_diem_gieo = mang_s_j[j]/Tong_trong_so
+        mang_n_j_phan_bo[j] = int(N_tong_that*phan_tram_diem_gieo)
+        if mang_n_j_phan_bo[j] < 2:
+           mang_n_j_phan_bo[j] = 2
+# 4. TINH GIA TRI CỦA TICH PHAN:
+    I = 0.0
+    for j, toa_do_o in enumerate(danh_sach_toa_do):
+        toa_do_diem1 = (toa_do_o + np.random.uniform( 0, 1, (mang_n_j_phan_bo[j], so_chieu) ) * dx )
+        gia_tri_ham = ham_f(toa_do_diem1)
+        Tong = np.sum(gia_tri_ham)
+        Gia_tri_trung_binh_mot_o = Tong / mang_n_j_phan_bo[j]
+        Tich_phan_mot_o = Gia_tri_trung_binh_mot_o * dV
+        I += Tich_phan_mot_o
+    mang_ket_qua_I.append(I)
+mang_ket_qua_I = np.array(mang_ket_qua_I)
+Gia_tri_trung_binh_tich_phan = np.mean(mang_ket_qua_I)
+
+end_time = time.perf_counter()
+execution_time = end_time - start_time
+
+print(f"Thời gian thực thi: {execution_time:.5f} giây")
+print(f"Gia_tri_trung_binh_tich_phan = {Gia_tri_trung_binh_tich_phan}")
