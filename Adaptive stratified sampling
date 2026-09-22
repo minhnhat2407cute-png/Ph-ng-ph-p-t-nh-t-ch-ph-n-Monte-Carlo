@@ -1,0 +1,126 @@
+import time
+import numpy as np
+import itertools
+def ham_f(x):
+    return (
+        0.5 * (10 / np.sqrt(np.pi))**9 * 
+        (
+            np.exp(-100 * np.sum((x - 1/3)**2, axis=1)) + 
+            np.exp(-100 * np.sum((x - 2/3)**2, axis=1))
+        )
+    )
+so_chieu = 9
+so_khoang_tren_truc = 5
+so_luong_o = so_khoang_tren_truc**so_chieu
+dV = (1 / so_khoang_tren_truc)**so_chieu
+dx = 1 / so_khoang_tren_truc
+
+N_tong_that = 4000000 # Ngân sách CHO MỖI LẦN CHẠY (Phải >= 2 * so_luong_o)
+so_lan_chay = 5       # Số vòng lặp thích nghi
+intervals = np.arange(0, 1, dx)
+danh_sach_toa_do = np.array(list(itertools.product(intervals, repeat=so_chieu)))
+print(f"Tổng số ô phân tầng: {so_luong_o:,} ô")
+print(f"Tổng ngân sách mỗi vòng: {N_tong_that:,} điểm\n")
+
+# Mảng lưu lịch sử các vòng chạy để tính trung bình có trọng số ở cuối
+lich_su_I = []
+lich_su_SE = []
+
+# Mảng lưu phương sai của vòng lặp trước (Ban đầu chưa có, set = 1 để chia đều)
+
+mang_sai_so_nj_vong_truoc = np.ones(so_luong_o)
+# Thời gian chạy máy tổng cộng
+start_time = time.perf_counter()
+# Vòng lặp thích nghi
+for lan in range(so_lan_chay):
+    start_time_lan = time.perf_counter()
+    print(f"Đang chạy vòng thứ {lan + 1}/{so_lan_chay}")
+
+# Phân bố số điểm cho một ô dựa trên phương sai các ô.
+    diem_chia_nj = np.full(so_luong_o, 2, dtype = int)
+    diem_con_lai = N_tong_that - 2*so_luong_o
+    tong_trong_so = np.sum(mang_sai_so_nj_vong_truoc)
+
+# Phan chia điểm còn lại cho các ô:
+
+    if diem_con_lai > 0 and tong_trong_so > 0: 
+        diem_chia_moi_o = diem_con_lai*(mang_sai_so_nj_vong_truoc/tong_trong_so)
+        diem_phan_nguyen = np.floor(diem_chia_moi_o).astype(int)
+        diem_chia_nj += diem_phan_nguyen
+        diem_du_sau_khi_lay_phan_nguyen = diem_con_lai - np.sum(diem_phan_nguyen)
+
+# Phân bố điểm dư còn lại cho các ô:
+        if diem_du_sau_khi_lay_phan_nguyen > 0:
+            chi_so_uu_tien = np.argsort(mang_sai_so_nj_vong_truoc)[::-1] # Xếp lại giá trị của mảng sai số theo thứ tự cao về thấp
+            diem_chia_nj[chi_so_uu_tien[diem_du_sau_khi_lay_phan_nguyen]] += 1 # Các ô có sai số cao nhất đc cộng 1 điểm
+
+# Tính toán giá trị tích phân:
+
+    I_lan_nay = 0.0
+    Phuong_sai_lan_nay = 0.0
+    mang_sai_so_nj_moi = np.zeros(so_luong_o)
+
+    for j in range(so_luong_o):
+         toa_do_o = danh_sach_toa_do[j]
+         
+         diem_cho_o = diem_chia_nj[j]
+
+         toa_do_diem = (toa_do_o + np.random.uniform( 0, 1,(diem_cho_o, so_chieu) ) * dx )
+         gia_tri_ham = ham_f(toa_do_diem)
+ 
+         Tong = np.sum(gia_tri_ham)
+         Gia_tri_trung_binh = Tong/(diem_cho_o)
+
+         I_lan_nay += dV*Gia_tri_trung_binh
+
+# Tính các giá trị sai số:
+
+         Tong_sai_so_mot_o = np.sum((gia_tri_ham - Gia_tri_trung_binh)**2)
+         Phuong_sai_moi = Tong_sai_so_mot_o/(diem_cho_o - 1)
+         mang_sai_so_nj_moi[j] = np.sqrt(Phuong_sai_moi) 
+         Phuong_sai_lan_nay += (dV**2)*Phuong_sai_moi/diem_cho_o
+
+    SE_lan_nay = np.sqrt(Phuong_sai_lan_nay)
+#Cập nhật mảng cho mỗi vòng:
+    
+    mang_sai_so_nj_vong_truoc = mang_sai_so_nj_moi
+    lich_su_I.append(I_lan_nay)
+    lich_su_SE.append(SE_lan_nay)
+    
+    end_time_lan = time.perf_counter()
+    print(f"  > Tích phân: {I_lan_nay:.7f} | Sai số (SE): {SE_lan_nay:.7f}")
+    print(f"  > Thời gian: {end_time_lan - start_time_lan:.2f}s\n")
+
+# Tổng hợp kết quả các vòng
+
+lich_su_I = np.array(lich_su_I)
+lich_su_SE = np.array(lich_su_SE)
+
+# Tính giá trị trọng số:
+
+Weight = 1/(lich_su_SE**2)
+
+# Giá trị tích phân cuối:
+
+I_cuoi_cung = np.sum(lich_su_I)/5
+
+# Sai số của tích phân
+
+VarI = 1/np.sqrt(np.sum(Weight) )
+
+
+# In các kết quả ra:
+end_time = time.perf_counter()
+print(f"Tích phân tổng hợp cuối cùng : {I_cuoi_cung:.8f}")
+print(f"Sai số chuẩn (SE) tổng hợp   : {VarI:.8f}")
+print(f"Tổng thời gian thực thi      : {end_time - start_time:.2f}s\n")
+
+
+
+
+
+
+
+
+
+   
