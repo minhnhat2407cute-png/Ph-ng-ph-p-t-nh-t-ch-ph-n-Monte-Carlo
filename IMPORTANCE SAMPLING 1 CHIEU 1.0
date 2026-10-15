@@ -1,0 +1,80 @@
+
+import numpy as np
+
+# Hàm cần lấy tích phân: f(x) = 1 / sqrt(x) trên đoạn [0, 1]
+x0, sigma = 0.5, 0.1
+def f(x):
+    return np.exp(-((x - x0) ** 2) / (2 * sigma ** 2))
+Ng = 1000           # Số ô chia lưới (N_g)
+Nev = 20000000       # Số điểm ngẫu nhiên bốc mỗi vòng lặp
+iters = 10         # Số vòng lặp để lưới tự học
+
+# BƯỚC 1: Khởi tạo lưới đều ban đầu
+x_edges = np.linspace(0.0, 1.0, Ng + 1)
+
+for it in range(iters):
+   
+    # BƯỚC 2: BỐC MẪU (KHÔNG GIAN ẢO y)
+    y = np.random.uniform(0.0, 1.0, Nev)
+    # BƯỚC 3: ÁNH XẠ TỪ y SANG x
+    idx = np.floor(y * Ng).astype(int)
+    idx[idx == Ng] = Ng - 1  # Đề phòng trường hợp y = 1.0 tuyệt đối
+    
+    delta = y * Ng - idx
+    dx = np.diff(x_edges)  # Độ rộng các ô hiện tại
+    
+    x = x_edges[idx] + dx[idx] * delta
+    J = Ng * dx[idx]       # Jacobian của từng điểm
+    # BƯỚC 4: TÍNH TÍCH PHÂN MONTE CARLO
+    fx = f(x)
+    g = J * fx
+    
+    I_est = np.mean(g)
+    err = np.std(g, ddof=1) / np.sqrt(Nev)
+    print(f"Vòng {it + 1}: Tích phân = {I_est:.9f}")
+    print("Sai số (Độ lệch chuẩn) =", err)
+
+    # BƯỚC 5: TÁI PHÂN BỐ LƯỚI THỦ CÔNG 
+    # 5.1 Đánh giá tải trọng từng ô
+    weight = np.zeros(Ng)
+    for i in range(Ng):
+        mask = (idx == i)
+        if np.any(mask):
+          weight[i] = np.sqrt(np.mean(g[mask]**2))
+            
+    # 5.2 Cộng dồn trọng số
+    cum_weight = np.zeros(Ng + 1)
+    for i in range(Ng):
+        cum_weight[i+1] = cum_weight[i] + weight[i]
+        
+    # 5.3 Tính định mức 
+    total_weight = cum_weight[-1]
+    delta_d = total_weight / Ng
+    
+    # 5.4 Khởi tạo lưới mới
+    x_new = np.zeros(Ng + 1)
+    x_new[0] = x_edges[0]
+    x_new[-1] = x_edges[-1]
+    
+    # 5.5 Quét và chia lại các ô
+    old_idx = 0
+    for k in range(1, Ng):
+        target_cum = k * delta_d  # Mốc trọng số cần đạt
+        
+        # Dò tìm xem target_cum rơi vào đoạn cũ nào
+        while old_idx < Ng and cum_weight[old_idx + 1] < target_cum:
+            old_idx += 1
+            
+        w_start = cum_weight[old_idx]
+        w_end = cum_weight[old_idx + 1]
+        x_start = x_edges[old_idx]
+        x_end = x_edges[old_idx + 1]
+        if w_end - w_start > 0:
+            fraction = (target_cum - w_start) / (w_end - w_start)
+        else:
+            fraction = 0.0
+        x_new[k] = x_start + fraction * (x_end - x_start)
+        
+    # 5.6 Ghi đè lưới cũ bằng lưới mới để chạy vòng tiếp theo
+    x_edges = x_new
+
